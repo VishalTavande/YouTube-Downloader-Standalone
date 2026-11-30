@@ -1,5 +1,7 @@
 package com.vishalta.ytdownloader;
 
+import com.formdev.flatlaf.FlatDarkLaf;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -29,6 +31,9 @@ public class YouTubeDownloaderApp {
      * @param args optional YouTube URL, quality, output directory, start time, and end time
      */
     public static void main(String[] args) {
+        FlatDarkLaf.setup();
+        FlatDarkLaf.registerCustomDefaultsSource("com.vishalta.ytdownloader");
+
         if (args.length == 0) {
             DownloaderFrame.launchGui();
             return;

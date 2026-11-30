@@ -95,10 +95,28 @@ public class DownloaderFrame extends JFrame {
 
     private void initComponents() {
         JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
+        formPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(6, 6, 6, 6);
-        gbc.anchor = GridBagConstraints.WEST;
+        gbc.insets = new Insets(8, 8, 8, 8);
+
+        Font valueFont = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+
+        startButton.putClientProperty("JButton.buttonType", "roundRect");
+        cancelButton.putClientProperty("JButton.buttonType", "roundRect");
+        browseButton.putClientProperty("JButton.buttonType", "roundRect");
+
+        browseButton.setFont(valueFont);
+        startButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+        cancelButton.setFont(valueFont);
+        urlField.setFont(valueFont);
+        qualityCombo.setFont(valueFont);
+        outputDirField.setFont(valueFont);
+        startTimeField.setFont(valueFont);
+        endTimeField.setFont(valueFont);
+
+        progressBar.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        statusLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+        etaLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
 
         // Row 0: URL
         gbc.gridx = 0;
