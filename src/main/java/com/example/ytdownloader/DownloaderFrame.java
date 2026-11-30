@@ -1,0 +1,486 @@
+package com.example.ytdownloader;
+
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFileChooser;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+
+public class DownloaderFrame extends JFrame {
+
+    private static final Pattern PROGRESS_PATTERN =
+            Pattern.compile("\\[download\\]\\s+(\\d+(?:\\.\\d+)?)%");
+
+    private static final Pattern FFMPEG_PROGRESS_PATTERN = Pattern.compile(
+            "frame=\\s*(\\d+).*?time=(\\d{2}:\\d{2}:\\d{2}\\.\\d+).*?speed=\\s*([\\d.]+)x");
+
+    private final JTextField urlField = new JTextField(32);
+    private final JComboBox<String> qualityCombo =
+            new JComboBox<>(new String[]{"best", "1080p", "720p", "audio"});
+    private final JTextField outputDirField =
+            new JTextField(Paths.get("downloads").toAbsolutePath().toString(), 24);
+    private final JButton browseButton = new JButton("Browse...");
+    private final JButton startButton = new JButton("Download");
+    private final JButton cancelButton = new JButton("Cancel");
+    private final JProgressBar progressBar = new JProgressBar(0, 100);
+    private final JLabel statusLabel = new JLabel("Ready");
+    private final JTextArea logArea = new JTextArea(12, 50);
+    private final JTextField startTimeField = new JTextField(10);
+    private final JTextField endTimeField = new JTextField(10);
+
+    private transient SwingWorker<Integer, String> currentWorker;
+    private transient Process currentProcess;
+
+    public DownloaderFrame() {
+        super("YouTube Downloader (Swing + yt-dlp)");
+        initComponents();
+        initListeners();
+
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        pack();
+        setMinimumSize(new Dimension(620, 420));
+        setLocationRelativeTo(null);
+    }
+
+    private void initComponents() {
+        JPanel formPanel = new JPanel(new GridBagLayout());
+        formPanel.setBorder(BorderFactory.createEmptyBorder(12, 12, 8, 12));
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(6, 6, 6, 6);
+        gbc.anchor = GridBagConstraints.WEST;
+
+        // Row 0: URL
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        formPanel.add(new JLabel("YouTube URL:"), gbc);
+
+        gbc.gridx = 1;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        formPanel.add(urlField, gbc);
+
+        // Row 1: Quality
+        gbc.gridx = 0;
+        gbc.gridy = 1;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        formPanel.add(new JLabel("Quality:"), gbc);
+
+        gbc.gridx = 1;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        formPanel.add(qualityCombo, gbc);
+
+        // Row 2: Output Directory + Browse
+        gbc.gridx = 0;
+        gbc.gridy = 2;
+        gbc.gridwidth = 1;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        formPanel.add(new JLabel("Save To:"), gbc);
+
+        gbc.gridx = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        formPanel.add(outputDirField, gbc);
+
+        gbc.gridx = 2;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        formPanel.add(browseButton, gbc);
+
+        // Row 3: Start/End Time (HH:MM:SS)
+        gbc.gridx = 0;
+        gbc.gridy = 3;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        formPanel.add(new JLabel("Start Time (HH:MM:SS):"), gbc);
+
+        gbc.gridx = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        startTimeField.setToolTipText("Optional crop start time in HH:MM:SS format, for example 00:01:30");
+        formPanel.add(startTimeField, gbc);
+
+        gbc.gridx = 0;
+        gbc.gridy = 4;
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.weightx = 0;
+        formPanel.add(new JLabel("End Time (HH:MM:SS):"), gbc);
+
+        gbc.gridx = 1;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        endTimeField.setToolTipText("Optional crop end time in HH:MM:SS format, for example 00:05:00");
+        formPanel.add(endTimeField, gbc);
+
+        JLabel cropHint = new JLabel("Leave both fields blank to download the entire video.");
+        gbc.gridx = 1;
+        gbc.gridy = 5;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        formPanel.add(cropHint, gbc);
+
+        // Action buttons
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        cancelButton.setEnabled(false);
+        actionPanel.add(cancelButton);
+        actionPanel.add(startButton);
+
+        JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.add(formPanel, BorderLayout.CENTER);
+        topPanel.add(actionPanel, BorderLayout.SOUTH);
+
+        // Progress section
+        progressBar.setStringPainted(true);
+        progressBar.setValue(0);
+        statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+
+        JPanel progressPanel = new JPanel(new BorderLayout(0, 4));
+        progressPanel.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        progressPanel.add(progressBar, BorderLayout.CENTER);
+        progressPanel.add(statusLabel, BorderLayout.SOUTH);
+
+        // Log output
+        logArea.setEditable(false);
+        logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        JScrollPane logScrollPane = new JScrollPane(logArea);
+        logScrollPane.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(0, 12, 12, 12),
+                BorderFactory.createTitledBorder("yt-dlp Output")));
+
+        setLayout(new BorderLayout());
+        add(topPanel, BorderLayout.NORTH);
+        add(progressPanel, BorderLayout.CENTER);
+        add(logScrollPane, BorderLayout.SOUTH);
+    }
+
+    private void initListeners() {
+        browseButton.addActionListener(e -> chooseOutputDirectory());
+        startButton.addActionListener(e -> startDownload());
+        cancelButton.addActionListener(e -> cancelDownload());
+    }
+
+    private void chooseOutputDirectory() {
+        JFileChooser chooser = new JFileChooser(outputDirField.getText().trim());
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        chooser.setDialogTitle("Select Output Folder");
+        int result = chooser.showOpenDialog(this);
+        if (result == JFileChooser.APPROVE_OPTION) {
+            File selected = chooser.getSelectedFile();
+            outputDirField.setText(selected.getAbsolutePath());
+        }
+    }
+
+    private void startDownload() {
+        String url = urlField.getText().trim();
+        String quality = ((String) qualityCombo.getSelectedItem()).toLowerCase(Locale.ROOT);
+        String outDirText = outputDirField.getText().trim();
+        String startTime = startTimeField.getText().trim();
+        String endTime = endTimeField.getText().trim();
+
+        if (!YouTubeDownloaderApp.isValidYouTubeUrl(url)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid http(s) YouTube or youtu.be URL.",
+                    "Invalid URL",
+                    JOptionPane.WARNING_MESSAGE);
+            urlField.requestFocusInWindow();
+            return;
+        }
+
+        if (outDirText.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please choose an output directory.",
+                    "Missing Output Folder",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (!startTime.isEmpty() && !isValidTimeFormat(startTime)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Start time must be in the format HH:MM:SS.",
+                    "Invalid Start Time",
+                    JOptionPane.WARNING_MESSAGE);
+            startTimeField.requestFocusInWindow();
+            return;
+        }
+
+        if (!endTime.isEmpty() && !isValidTimeFormat(endTime)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "End time must be in the format HH:MM:SS.",
+                    "Invalid End Time",
+                    JOptionPane.WARNING_MESSAGE);
+            endTimeField.requestFocusInWindow();
+            return;
+        }
+
+        if (!startTime.isEmpty() && !endTime.isEmpty() && isStartTimeAfterEndTime(startTime, endTime)) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Start time must be before end time.",
+                    "Invalid Time Range",
+                    JOptionPane.WARNING_MESSAGE);
+            startTimeField.requestFocusInWindow();
+            return;
+        }
+
+        try {
+            YouTubeDownloaderApp.buildCropSection(startTime, endTime);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Invalid Time Range",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        Path outputDir = Paths.get(outDirText);
+        final long downloadStartedAt = System.nanoTime();
+
+
+        logArea.setText("");
+        progressBar.setIndeterminate(false);
+        progressBar.setValue(0);
+        statusLabel.setText("Starting download...");
+        setDownloadingState(true);
+
+        currentWorker = new SwingWorker<>() {
+            @Override
+            protected Integer doInBackground() throws Exception {
+                Files.createDirectories(outputDir);
+                List<String> command = YouTubeDownloaderApp.buildCommand(
+                        url, quality, outputDir, startTime, endTime);
+
+                ProcessBuilder builder = new ProcessBuilder(command);
+                builder.redirectErrorStream(true);
+                Process process = builder.start();
+                currentProcess = process;
+
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (isCancelled()) {
+                            process.destroyForcibly();
+                            break;
+                        }
+                        publish(line);
+                    }
+                }
+                return process.waitFor();
+            }
+
+            @Override
+            protected void process(List<String> chunks) {
+                for (String line : chunks) {
+                    logArea.append(line + System.lineSeparator());
+                    logArea.setCaretPosition(logArea.getDocument().getLength());
+
+                    Matcher matcher = PROGRESS_PATTERN.matcher(line);
+                    if (matcher.find()) {
+                        double pct = Double.parseDouble(matcher.group(1));
+                        int rounded = (int) Math.round(Math.max(0.0, Math.min(100.0, pct)));
+                        progressBar.setIndeterminate(false);
+                        progressBar.setValue(rounded);
+                        statusLabel.setText("Downloading: " + matcher.group(1) + "%");
+                    } else if (line.contains("[Merger]")
+                            || line.contains("[ExtractAudio]")
+                            || line.contains("frame=")
+                            || line.contains("[ffmpeg]")) {
+                        progressBar.setIndeterminate(true);
+                        statusLabel.setText("Processing/cropping video with ffmpeg...");
+                    }
+
+                    Matcher ffmpegMatcher = FFMPEG_PROGRESS_PATTERN.matcher(line);
+                    if (ffmpegMatcher.find()) {
+                        String frame = ffmpegMatcher.group(1);
+                        String time = ffmpegMatcher.group(2);
+                        String speed = ffmpegMatcher.group(3);
+                        statusLabel.setText(String.format("Processing frame %s at %s (speed: %sx)", frame, time, speed));
+                    }
+                }
+            }
+
+            @Override
+            protected void done() {
+                currentProcess = null;
+                progressBar.setIndeterminate(false);
+                setDownloadingState(false);
+
+                long elapsedSeconds = (System.nanoTime() - downloadStartedAt) / 1_000_000_000L;
+                String elapsedTime = "Total time: " + formatElapsedTime(elapsedSeconds);
+
+                if (isCancelled()) {
+                    statusLabel.setText("Download cancelled. " + elapsedTime);
+                    progressBar.setValue(0);
+                    logArea.append(System.lineSeparator() + elapsedTime + System.lineSeparator());
+                    logArea.setCaretPosition(logArea.getDocument().getLength());
+                    return;
+                }
+
+                try {
+                    int exitCode = get();
+                    if (exitCode == 0) {
+                        progressBar.setValue(100);
+                        statusLabel.setText("Completed! Saved to " + outputDir.toAbsolutePath()
+                                + " (" + elapsedTime + ")");
+                        logArea.append(System.lineSeparator() + elapsedTime + System.lineSeparator());
+                        logArea.setCaretPosition(logArea.getDocument().getLength());
+                        JOptionPane.showMessageDialog(
+                                DownloaderFrame.this,
+                                "Download completed successfully.\n" + elapsedTime,
+                                "Done",
+                                JOptionPane.INFORMATION_MESSAGE);
+                    } else {
+                        statusLabel.setText("Failed (exit code " + exitCode + "). " + elapsedTime);
+                        logArea.append(System.lineSeparator() + elapsedTime + System.lineSeparator());
+                        logArea.setCaretPosition(logArea.getDocument().getLength());
+                        JOptionPane.showMessageDialog(
+                                DownloaderFrame.this,
+                                "yt-dlp exited with code " + exitCode
+                                        + ". Check the log below.\n" + elapsedTime,
+                                "Download Error",
+                                JOptionPane.ERROR_MESSAGE);
+                    }
+                } catch (Exception ex) {
+                    statusLabel.setText("Error: " + ex.getMessage() + " (" + elapsedTime + ")");
+                    logArea.append(System.lineSeparator() + elapsedTime + System.lineSeparator());
+                    logArea.setCaretPosition(logArea.getDocument().getLength());
+                    JOptionPane.showMessageDialog(
+                            DownloaderFrame.this,
+                            "Failed to run yt-dlp:\n" + ex.getMessage()
+                                    + "\nEnsure 'yt-dlp' and 'ffmpeg' are in your system PATH.\n"
+                                    + elapsedTime,
+                            "Execution Error",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        };
+
+        currentWorker.execute();
+    }
+
+    private void cancelDownload() {
+        if (currentWorker != null && !currentWorker.isDone()) {
+            currentWorker.cancel(true);
+        }
+        if (currentProcess != null && currentProcess.isAlive()) {
+            currentProcess.destroyForcibly();
+        }
+        statusLabel.setText("Cancelling...");
+        cancelButton.setEnabled(false);
+    }
+
+    private void setDownloadingState(boolean downloading) {
+        urlField.setEnabled(!downloading);
+        qualityCombo.setEnabled(!downloading);
+        outputDirField.setEnabled(!downloading);
+        browseButton.setEnabled(!downloading);
+        startButton.setEnabled(!downloading);
+        cancelButton.setEnabled(downloading);
+        startTimeField.setEnabled(!downloading);
+        endTimeField.setEnabled(!downloading);
+    }
+
+    private boolean isValidTimeFormat(String time) {
+        if (!time.matches("^\\d{2}:\\d{2}:\\d{2}$")) {
+            return false;
+        }
+
+        String[] parts = time.split(":");
+        int minutes = Integer.parseInt(parts[1]);
+        int seconds = Integer.parseInt(parts[2]);
+        return minutes >= 0 && minutes <= 59 && seconds >= 0 && seconds <= 59;
+    }
+
+    private boolean isStartTimeAfterEndTime(String start, String end) {
+        String[] startParts = start.split(":");
+        String[] endParts = end.split(":");
+
+        int startHours = Integer.parseInt(startParts[0]);
+        int startMinutes = Integer.parseInt(startParts[1]);
+        int startSeconds = Integer.parseInt(startParts[2]);
+
+        int endHours = Integer.parseInt(endParts[0]);
+        int endMinutes = Integer.parseInt(endParts[1]);
+        int endSeconds = Integer.parseInt(endParts[2]);
+
+        int startTotal = startHours * 3600 + startMinutes * 60 + startSeconds;
+        int endTotal = endHours * 3600 + endMinutes * 60 + endSeconds;
+        return startTotal >= endTotal;
+    }
+
+    private String formatElapsedTime(long totalSeconds) {
+        if (totalSeconds < 60) {
+            return totalSeconds + (totalSeconds == 1 ? " second" : " seconds");
+        }
+        if (totalSeconds < 3600) {
+            long minutes = totalSeconds / 60;
+            long seconds = totalSeconds % 60;
+            if (seconds == 0) {
+                return minutes + (minutes == 1 ? " minute" : " minutes");
+            }
+            return minutes + (minutes == 1 ? " minute " : " minutes ")
+                    + seconds + (seconds == 1 ? " second" : " seconds");
+        }
+
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
+        StringBuilder duration = new StringBuilder()
+                .append(hours).append(hours == 1 ? " hour" : " hours");
+        if (minutes > 0) {
+            duration.append(" ").append(minutes).append(minutes == 1 ? " minute" : " minutes");
+        }
+        if (seconds > 0) {
+            duration.append(" ").append(seconds).append(seconds == 1 ? " second" : " seconds");
+        }
+        return duration.toString();
+    }
+
+    public static void launchGui() {
+        SwingUtilities.invokeLater(() -> {
+            DownloaderFrame frame = new DownloaderFrame();
+            frame.setVisible(true);
+        });
+    }
+}
+
