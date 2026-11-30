@@ -95,28 +95,34 @@ public class DownloaderFrame extends JFrame {
 
     private void initComponents() {
         JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBorder(BorderFactory.createEmptyBorder(16, 16, 12, 16));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(8, 8, 8, 8);
+        formPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255, 18)),
+                BorderFactory.createEmptyBorder(18, 18, 18, 18)));
 
-        Font valueFont = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+        JLabel titleLabel = new JLabel("YouTube Downloader");
+        titleLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 20));
+
+        JLabel subtitleLabel = new JLabel("Download a video or crop an exact time range");
+        subtitleLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+
+        JPanel headerPanel = new JPanel(new BorderLayout(0, 2));
+        headerPanel.setBorder(BorderFactory.createEmptyBorder(16, 18, 12, 18));
+        headerPanel.add(titleLabel, BorderLayout.NORTH);
+        headerPanel.add(subtitleLabel, BorderLayout.SOUTH);
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(7, 7, 7, 7);
 
         startButton.putClientProperty("JButton.buttonType", "roundRect");
-        cancelButton.putClientProperty("JButton.buttonType", "roundRect");
-        browseButton.putClientProperty("JButton.buttonType", "roundRect");
+        cancelButton.putClientProperty("JButton.buttonType", "borderless");
+        browseButton.putClientProperty("JButton.buttonType", "borderless");
 
-        browseButton.setFont(valueFont);
-        startButton.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-        cancelButton.setFont(valueFont);
-        urlField.setFont(valueFont);
-        qualityCombo.setFont(valueFont);
-        outputDirField.setFont(valueFont);
-        startTimeField.setFont(valueFont);
-        endTimeField.setFont(valueFont);
+        startButton.setPreferredSize(new Dimension(150, 38));
+        cancelButton.setPreferredSize(new Dimension(100, 38));
+        browseButton.setPreferredSize(new Dimension(100, 34));
 
-        progressBar.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
-        statusLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        etaLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        progressBar.setPreferredSize(new Dimension(300, 12));
+        progressBar.setStringPainted(true);
 
         // Row 0: URL
         gbc.gridx = 0;
@@ -203,16 +209,19 @@ public class DownloaderFrame extends JFrame {
         actionPanel.add(startButton);
 
         JPanel topPanel = new JPanel(new BorderLayout());
+        topPanel.add(headerPanel, BorderLayout.NORTH);
         topPanel.add(formPanel, BorderLayout.CENTER);
         topPanel.add(actionPanel, BorderLayout.SOUTH);
 
         // Progress section
-        progressBar.setStringPainted(true);
-        progressBar.setValue(0);
-        statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 0, 0, 0));
+        progressBar.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+        statusLabel.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+        etaLabel.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
 
         JPanel progressPanel = new JPanel(new BorderLayout(0, 4));
-        progressPanel.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        progressPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new java.awt.Color(255, 255, 255, 18)),
+                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
         progressPanel.add(progressBar, BorderLayout.CENTER);
 
         JPanel progressStatusPanel = new JPanel(new BorderLayout());
@@ -223,6 +232,7 @@ public class DownloaderFrame extends JFrame {
         // Log output
         logArea.setEditable(false);
         logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        logArea.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         JScrollPane logScrollPane = new JScrollPane(logArea);
         logScrollPane.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createEmptyBorder(0, 12, 12, 12),

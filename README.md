@@ -18,7 +18,7 @@ A standalone Java desktop application for downloading YouTube videos and audio u
 - Start, end, and elapsed-time validation
 - Run as a desktop Swing application or from the command line
 - Uses external `yt-dlp` and `ffmpeg` binaries already available on the system
-- Uses a modern FlatLaf dark theme
+- Uses a modern FlatLaf dark theme with card-style panels and polished controls
 
 ## Requirements
 
