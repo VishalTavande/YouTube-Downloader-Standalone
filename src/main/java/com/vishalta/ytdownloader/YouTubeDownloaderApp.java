@@ -12,8 +12,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Command-line entry point and yt-dlp command builder for the YouTube Downloader.
+ *
+ * @author Vishal Tavande
+ * @since 1.0.0
+ */
+
 public class YouTubeDownloaderApp {
 
+    private static final AppConfig CONFIG = new AppConfig();
+
+    /**
+     * Application entry point. No arguments opens the GUI; arguments run the CLI.
+     *
+     * @param args optional YouTube URL, quality, output directory, start time, and end time
+     */
     public static void main(String[] args) {
         if (args.length == 0) {
             DownloaderFrame.launchGui();
@@ -26,8 +40,12 @@ public class YouTubeDownloaderApp {
         }
 
         String videoUrl = args[0].trim();
-        String quality = args.length >= 2 ? args[1].trim().toLowerCase(Locale.ROOT) : "best";
-        Path outputDir = args.length >= 3 ? Paths.get(args[2].trim()) : Paths.get("downloads");
+        String quality = args.length >= 2
+                ? args[1].trim().toLowerCase(Locale.ROOT)
+                : CONFIG.get("app.default-quality", "best");
+        Path outputDir = args.length >= 3
+                ? Paths.get(args[2].trim())
+                : Paths.get(CONFIG.get("app.default-output-dir", "downloads"));
 
         String startTime = null;
         String endTime = null;
@@ -73,7 +91,7 @@ public class YouTubeDownloaderApp {
     static List<String> buildCommand(String url, String quality, Path outputDir,
                                      String startTime, String endTime) {
         List<String> command = new ArrayList<>();
-        command.add("yt-dlp");
+        command.add(CONFIG.get("ytdlp.executable", "yt-dlp"));
         command.add("--no-playlist");
         command.add("--newline");
 
@@ -135,45 +153,17 @@ public class YouTubeDownloaderApp {
             return null;
         }
 
-        double startSeconds = start.isEmpty() ? 0.0 : parseTimestamp(start);
-        double endSeconds = end.isEmpty() ? Double.POSITIVE_INFINITY : parseTimestamp(end);
+        double startSeconds = start.isEmpty() ? 0.0 : TimeUtils.parseTimestamp(start);
+        double endSeconds = end.isEmpty() ? Double.POSITIVE_INFINITY : TimeUtils.parseTimestamp(end);
         if (endSeconds <= startSeconds) {
             throw new IllegalArgumentException("End time must be greater than start time.");
         }
 
-        String startValue = start.isEmpty() ? "0" : formatTimestamp(startSeconds);
-        String endValue = end.isEmpty() ? "inf" : formatTimestamp(endSeconds);
+        String startValue = start.isEmpty() ? "0" : TimeUtils.formatTimestamp(startSeconds);
+        String endValue = end.isEmpty() ? "inf" : TimeUtils.formatTimestamp(endSeconds);
         return "*" + startValue + "-" + endValue;
     }
 
-    static double parseTimestamp(String value) {
-        if (value == null || !value.matches("^\\d{2}:\\d{2}:\\d{2}$")) {
-            throw new IllegalArgumentException("Timestamp must use HH:MM:SS format: " + value);
-        }
-
-        String[] parts = value.split(":");
-        try {
-            int hours = Integer.parseInt(parts[0]);
-            int minutes = Integer.parseInt(parts[1]);
-            int seconds = Integer.parseInt(parts[2]);
-
-            if (minutes > 59 || seconds > 59) {
-                throw new IllegalArgumentException("Invalid timestamp: " + value
-                        + " (MM and SS must be between 00 and 59)");
-            }
-
-            return hours * 3600.0 + minutes * 60.0 + seconds;
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Timestamp must use HH:MM:SS format: " + value);
-        }
-    }
-
-    private static String formatTimestamp(double seconds) {
-        if (seconds == Math.rint(seconds)) {
-            return String.valueOf((long) seconds);
-        }
-        return String.format(Locale.ROOT, "%.3f", seconds).replaceFirst("0+$", "").replaceFirst("\\.$", "");
-    }
 
     private static int downloadVideo(String url, String quality, Path outputDir,
                                      String startTime, String endTime)
@@ -228,7 +218,7 @@ public class YouTubeDownloaderApp {
         System.out.println("Options:");
         System.out.println("  quality    : best (default), 1080p, 720p, audio");
         System.out.println("  outputDir  : target folder (default: ./downloads)");
-        System.out.println("  startTime  : optional crop start (HH:MM:SS, for example 00:01:30)"); // 01:14:52
-        System.out.println("  endTime    : optional crop end (HH:MM:SS, for example 00:05:00)"); // 01:17:29
+        System.out.println("  startTime  : optional crop start (HH:MM:SS, for example 00:01:30)");
+        System.out.println("  endTime    : optional crop end (HH:MM:SS, for example 00:05:00)");
     }
 }

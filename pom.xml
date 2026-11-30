@@ -7,11 +7,26 @@
     <artifactId>yt-downloader-standalone</artifactId>
     <version>1.0.0</version>
 
+    <name>YouTube Downloader Standalone</name>
+    <description>Java Swing and CLI wrapper for yt-dlp and ffmpeg.</description>
+    <url>https://github.com/VishalTavande/YouTube-Downloader-Standalone</url>
+
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <developers>
+        <developer>
+            <name>Vishal Tavande</name>
+            <url>https://github.com/VishalTavande</url>
+            <roles>
+                <role>author</role>
+                <role>maintainer</role>
+            </roles>
+        </developer>
+    </developers>
 
     <build>
         <plugins>

@@ -33,7 +33,17 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
+/**
+ * Swing GUI for the YouTube Downloader application. It provides a form for entering the YouTube URL, selecting quality, specifying output directory, and optionally cropping the video by start and end times.
+ * It also displays download progress, ETA, and logs from yt-dlp.
+ *
+ * @author Vishal Tavande
+ * @since 1.0.0
+ */
 public class DownloaderFrame extends JFrame {
+
+    private static final AppConfig CONFIG = new AppConfig();
+
 
     private static final Pattern PROGRESS_PATTERN =
             Pattern.compile("\\[download\\]\\s+(\\d+(?:\\.\\d+)?)%");
@@ -48,7 +58,8 @@ public class DownloaderFrame extends JFrame {
     private final JComboBox<String> qualityCombo =
             new JComboBox<>(new String[]{"best", "1080p", "720p", "audio"});
     private final JTextField outputDirField =
-            new JTextField(Paths.get("downloads").toAbsolutePath().toString(), 24);
+            new JTextField(Paths.get(CONFIG.get("app.default-output-dir", "downloads"))
+                    .toAbsolutePath().toString(), 24);
     private final JButton browseButton = new JButton("Browse...");
     private final JButton startButton = new JButton("Download");
     private final JButton cancelButton = new JButton("Cancel");
@@ -69,7 +80,9 @@ public class DownloaderFrame extends JFrame {
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         pack();
-        setMinimumSize(new Dimension(620, 420));
+        setMinimumSize(new Dimension(
+                CONFIG.getInt("app.default-window-width", 620),
+                CONFIG.getInt("app.default-window-height", 420)));
         setLocationRelativeTo(null);
     }
 
@@ -239,7 +252,7 @@ public class DownloaderFrame extends JFrame {
             return;
         }
 
-        if (!startTime.isEmpty() && !isValidTimeFormat(startTime)) {
+        if (!startTime.isEmpty() && !TimeUtils.isValidTimestamp(startTime)) {
             JOptionPane.showMessageDialog(
                     this,
                     "Start time must be in the format HH:MM:SS.",
@@ -249,7 +262,7 @@ public class DownloaderFrame extends JFrame {
             return;
         }
 
-        if (!endTime.isEmpty() && !isValidTimeFormat(endTime)) {
+        if (!endTime.isEmpty() && !TimeUtils.isValidTimestamp(endTime)) {
             JOptionPane.showMessageDialog(
                     this,
                     "End time must be in the format HH:MM:SS.",
@@ -286,9 +299,9 @@ public class DownloaderFrame extends JFrame {
         final double cropDurationSeconds;
         try {
             double startSeconds = startTime.isEmpty()
-                    ? 0.0 : YouTubeDownloaderApp.parseTimestamp(startTime);
+                    ? 0.0 : TimeUtils.parseTimestamp(startTime);
             double endSeconds = endTime.isEmpty()
-                    ? Double.POSITIVE_INFINITY : YouTubeDownloaderApp.parseTimestamp(endTime);
+                    ? Double.POSITIVE_INFINITY : TimeUtils.parseTimestamp(endTime);
             cropDurationSeconds = Double.isFinite(endSeconds)
                     ? Math.max(0.0, endSeconds - startSeconds)
                     : 0.0;
@@ -389,7 +402,7 @@ public class DownloaderFrame extends JFrame {
                 setDownloadingState(false);
 
                 long elapsedSeconds = (System.nanoTime() - downloadStartedAt) / 1_000_000_000L;
-                String elapsedTime = "Total time: " + formatElapsedTime(elapsedSeconds);
+                String elapsedTime = "Total time: " + TimeUtils.formatDuration(elapsedSeconds);
 
                 if (isCancelled()) {
                     statusLabel.setText("Download cancelled. " + elapsedTime);
@@ -466,62 +479,6 @@ public class DownloaderFrame extends JFrame {
         endTimeField.setEnabled(!downloading);
     }
 
-    private boolean isValidTimeFormat(String time) {
-        if (!time.matches("^\\d{2}:\\d{2}:\\d{2}$")) {
-            return false;
-        }
-
-        String[] parts = time.split(":");
-        int minutes = Integer.parseInt(parts[1]);
-        int seconds = Integer.parseInt(parts[2]);
-        return minutes >= 0 && minutes <= 59 && seconds >= 0 && seconds <= 59;
-    }
-
-    private boolean isStartTimeAfterEndTime(String start, String end) {
-        String[] startParts = start.split(":");
-        String[] endParts = end.split(":");
-
-        int startHours = Integer.parseInt(startParts[0]);
-        int startMinutes = Integer.parseInt(startParts[1]);
-        int startSeconds = Integer.parseInt(startParts[2]);
-
-        int endHours = Integer.parseInt(endParts[0]);
-        int endMinutes = Integer.parseInt(endParts[1]);
-        int endSeconds = Integer.parseInt(endParts[2]);
-
-        int startTotal = startHours * 3600 + startMinutes * 60 + startSeconds;
-        int endTotal = endHours * 3600 + endMinutes * 60 + endSeconds;
-        return startTotal >= endTotal;
-    }
-
-    private String formatElapsedTime(long totalSeconds) {
-        if (totalSeconds < 60) {
-            return totalSeconds + (totalSeconds == 1 ? " second" : " seconds");
-        }
-        if (totalSeconds < 3600) {
-            long minutes = totalSeconds / 60;
-            long seconds = totalSeconds % 60;
-            if (seconds == 0) {
-                return minutes + (minutes == 1 ? " minute" : " minutes");
-            }
-            return minutes + (minutes == 1 ? " minute " : " minutes ")
-                    + seconds + (seconds == 1 ? " second" : " seconds");
-        }
-
-        long hours = totalSeconds / 3600;
-        long minutes = (totalSeconds % 3600) / 60;
-        long seconds = totalSeconds % 60;
-        StringBuilder duration = new StringBuilder()
-                .append(hours).append(hours == 1 ? " hour" : " hours");
-        if (minutes > 0) {
-            duration.append(" ").append(minutes).append(minutes == 1 ? " minute" : " minutes");
-        }
-        if (seconds > 0) {
-            duration.append(" ").append(seconds).append(seconds == 1 ? " second" : " seconds");
-        }
-        return duration.toString();
-    }
-
     private double parseMediaTime(String hhmmssWithFraction) {
         try {
             String[] parts = hhmmssWithFraction.split(":");
@@ -551,6 +508,16 @@ public class DownloaderFrame extends JFrame {
         long minutes = (totalSeconds % 3600) / 60;
         return hours + (hours == 1 ? " hour" : " hours")
                 + (minutes > 0 ? " " + minutes + (minutes == 1 ? " minute" : " minutes") : "");
+    }
+
+    private boolean isStartTimeAfterEndTime(String start, String end) {
+        try {
+            double startSeconds = TimeUtils.parseTimestamp(start);
+            double endSeconds = TimeUtils.parseTimestamp(end);
+            return startSeconds >= endSeconds;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
 

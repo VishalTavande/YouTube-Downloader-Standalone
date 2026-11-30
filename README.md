@@ -199,13 +199,65 @@ My Video [Upsz87wFVns].mp3
 ```text
 src/main/java/com/vishalta/ytdownloader/
 ├── YouTubeDownloaderApp.java  # CLI entry point and yt-dlp command construction
-└── DownloaderFrame.java       # Swing GUI and process lifecycle
+├── DownloaderFrame.java       # Swing GUI and process lifecycle
+├── AppConfig.java             # Externalized property/environment configuration
+└── TimeUtils.java             # Shared timestamp and duration utilities
 
-pom.xml                         # Maven build configuration
+src/main/resources/
+└── app.properties             # Default application configuration
 
 target/                         # Generated JAR and build artifacts
 downloads/                      # Default download location
 ```
+
+## Author
+
+**Vishal Tavande**  
+GitHub: https://github.com/VishalTavande
+
+## Configuration
+
+Application defaults are maintained in:
+
+```text
+src/main/resources/app.properties
+```
+
+```properties
+app.author=Vishal Tavande
+app.name=YouTube Downloader Standalone
+app.default-output-dir=downloads
+app.default-quality=best
+app.default-window-width=620
+app.default-window-height=420
+ytdlp.executable=yt-dlp
+ffmpeg.executable=ffmpeg
+```
+
+Configuration precedence is:
+
+1. Java system property
+2. Environment variable
+3. `app.properties`
+4. Built-in fallback value
+
+Environment variable names are uppercase versions of property keys with dots and hyphens replaced by underscores. For example:
+
+```bash
+export YTDLP_EXECUTABLE=/opt/homebrew/bin/yt-dlp
+export APP_DEFAULT_OUTPUT_DIR=/Users/example/Downloads
+export APP_DEFAULT_QUALITY=1080p
+```
+
+Override a property when launching the JAR:
+
+```bash
+java -Dytdlp.executable=/opt/homebrew/bin/yt-dlp \
+  -Dapp.default-output-dir=/Users/example/Downloads \
+  -jar target/yt-downloader-standalone-1.0.0.jar
+```
+
+For a custom external-tool installation, absolute executable paths may be configured to avoid `PATH` lookup problems.
 
 ## URL validation
 
