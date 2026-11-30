@@ -330,3 +330,7 @@ A speed of `0.234x` means approximately 4.27 seconds of wall-clock processing is
 ## Legal and responsible use
 
 Only download material that you have permission to download. Respect YouTube terms of service, copyright, and local laws. This project is a downloader interface and does not bypass DRM or authentication restrictions.
+
+## Close confirmation
+
+- Confirm before closing while a download or ffmpeg operation is active

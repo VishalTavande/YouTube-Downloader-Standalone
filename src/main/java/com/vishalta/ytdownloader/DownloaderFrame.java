@@ -78,7 +78,14 @@ public class DownloaderFrame extends JFrame {
         initComponents();
         initListeners();
 
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent event) {
+                confirmAndClose();
+            }
+        });
+
         pack();
         setMinimumSize(new Dimension(
                 CONFIG.getInt("app.default-window-width", 620),
@@ -518,6 +525,22 @@ public class DownloaderFrame extends JFrame {
         } catch (IllegalArgumentException exception) {
             return false;
         }
+    }
+
+    private void confirmAndClose() {
+        if (currentWorker != null && !currentWorker.isDone()) {
+            int confirm = JOptionPane.showConfirmDialog(
+                    this,
+                    "A download is in progress. Do you really want to cancel and close the application?",
+                    "Confirm Exit",
+                    JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE);
+            if (confirm != JOptionPane.YES_OPTION) {
+                return;
+            }
+            cancelDownload();
+        }
+        System.exit(0);
     }
 
 
