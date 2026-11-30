@@ -69,7 +69,7 @@ java -jar target/yt-downloader-standalone-1.0.0.jar
 Or build and run it from your IDE by executing:
 
 ```text
-com.example.ytdownloader.YouTubeDownloaderApp
+com.vishalta.ytdownloader.YouTubeDownloaderApp
 ```
 
 ## GUI usage
@@ -197,7 +197,7 @@ My Video [Upsz87wFVns].mp3
 ## Project structure
 
 ```text
-src/main/java/com/example/ytdownloader/
+src/main/java/com/vishalta/ytdownloader/
 ├── YouTubeDownloaderApp.java  # CLI entry point and yt-dlp command construction
 └── DownloaderFrame.java       # Swing GUI and process lifecycle
 

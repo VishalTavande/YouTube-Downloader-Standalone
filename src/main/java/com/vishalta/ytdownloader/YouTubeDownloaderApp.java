@@ -1,4 +1,4 @@
-package com.example.ytdownloader;
+package com.vishalta.ytdownloader;
 
 import java.io.BufferedReader;
 import java.io.IOException;

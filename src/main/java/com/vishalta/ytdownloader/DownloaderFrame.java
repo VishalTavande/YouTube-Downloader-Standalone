@@ -1,4 +1,4 @@
-package com.example.ytdownloader;
+package com.vishalta.ytdownloader;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
