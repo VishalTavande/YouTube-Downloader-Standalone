@@ -41,6 +41,9 @@ public class DownloaderFrame extends JFrame {
     private static final Pattern FFMPEG_PROGRESS_PATTERN = Pattern.compile(
             "frame=\\s*(\\d+).*?time=(\\d{2}:\\d{2}:\\d{2}\\.\\d+).*?speed=\\s*([\\d.]+)x");
 
+    private static final Pattern DOWNLOAD_ETA_PATTERN = Pattern.compile(
+            "\\[download\\]\\s+(\\d+(?:\\.\\d+)?)%.*?(?:ETA\\s+(\\d{1,2}:\\d{2}(?::\\d{2})?|Unknown))", Pattern.CASE_INSENSITIVE);
+
     private final JTextField urlField = new JTextField(32);
     private final JComboBox<String> qualityCombo =
             new JComboBox<>(new String[]{"best", "1080p", "720p", "audio"});
@@ -51,6 +54,7 @@ public class DownloaderFrame extends JFrame {
     private final JButton cancelButton = new JButton("Cancel");
     private final JProgressBar progressBar = new JProgressBar(0, 100);
     private final JLabel statusLabel = new JLabel("Ready");
+    private final JLabel etaLabel = new JLabel("ETA: --");
     private final JTextArea logArea = new JTextArea(12, 50);
     private final JTextField startTimeField = new JTextField(10);
     private final JTextField endTimeField = new JTextField(10);
@@ -172,7 +176,11 @@ public class DownloaderFrame extends JFrame {
         JPanel progressPanel = new JPanel(new BorderLayout(0, 4));
         progressPanel.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
         progressPanel.add(progressBar, BorderLayout.CENTER);
-        progressPanel.add(statusLabel, BorderLayout.SOUTH);
+
+        JPanel progressStatusPanel = new JPanel(new BorderLayout());
+        progressStatusPanel.add(statusLabel, BorderLayout.CENTER);
+        progressStatusPanel.add(etaLabel, BorderLayout.EAST);
+        progressPanel.add(progressStatusPanel, BorderLayout.SOUTH);
 
         // Log output
         logArea.setEditable(false);
@@ -275,11 +283,25 @@ public class DownloaderFrame extends JFrame {
         Path outputDir = Paths.get(outDirText);
         final long downloadStartedAt = System.nanoTime();
 
+        final double cropDurationSeconds;
+        try {
+            double startSeconds = startTime.isEmpty()
+                    ? 0.0 : YouTubeDownloaderApp.parseTimestamp(startTime);
+            double endSeconds = endTime.isEmpty()
+                    ? Double.POSITIVE_INFINITY : YouTubeDownloaderApp.parseTimestamp(endTime);
+            cropDurationSeconds = Double.isFinite(endSeconds)
+                    ? Math.max(0.0, endSeconds - startSeconds)
+                    : 0.0;
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("Invalid crop range.", ex);
+        }
+
 
         logArea.setText("");
         progressBar.setIndeterminate(false);
         progressBar.setValue(0);
         statusLabel.setText("Starting download...");
+        etaLabel.setText("ETA: --");
         setDownloadingState(true);
 
         currentWorker = new SwingWorker<>() {
@@ -334,7 +356,28 @@ public class DownloaderFrame extends JFrame {
                         String frame = ffmpegMatcher.group(1);
                         String time = ffmpegMatcher.group(2);
                         String speed = ffmpegMatcher.group(3);
+
+                        if (cropDurationSeconds > 0.0) {
+                            double processedSeconds = parseMediaTime(time);
+                            double encodingSpeed = Double.parseDouble(speed);
+                            if (encodingSpeed > 0.0) {
+                                double remainingMediaSeconds = Math.max(0.0, cropDurationSeconds - processedSeconds);
+                                long remainingWallSeconds = (long) Math.ceil(remainingMediaSeconds / encodingSpeed);
+                                etaLabel.setText("ETA: " + formatEta(remainingWallSeconds));
+                            }
+                        } else {
+                            etaLabel.setText("ETA: --");
+                        }
+
                         statusLabel.setText(String.format("Processing frame %s at %s (speed: %sx)", frame, time, speed));
+                    }
+
+                    Matcher etaMatcher = DOWNLOAD_ETA_PATTERN.matcher(line);
+                    if (etaMatcher.find()) {
+                        String eta = etaMatcher.group(2);
+                        if (!"Unknown".equalsIgnoreCase(eta)) {
+                            etaLabel.setText("ETA: " + eta);
+                        }
                     }
                 }
             }
@@ -350,6 +393,7 @@ public class DownloaderFrame extends JFrame {
 
                 if (isCancelled()) {
                     statusLabel.setText("Download cancelled. " + elapsedTime);
+                    etaLabel.setText("ETA: 0 seconds");
                     progressBar.setValue(0);
                     logArea.append(System.lineSeparator() + elapsedTime + System.lineSeparator());
                     logArea.setCaretPosition(logArea.getDocument().getLength());
@@ -360,8 +404,10 @@ public class DownloaderFrame extends JFrame {
                     int exitCode = get();
                     if (exitCode == 0) {
                         progressBar.setValue(100);
+                        etaLabel.setText("ETA: 0 seconds");
                         statusLabel.setText("Completed! Saved to " + outputDir.toAbsolutePath()
                                 + " (" + elapsedTime + ")");
+
                         logArea.append(System.lineSeparator() + elapsedTime + System.lineSeparator());
                         logArea.setCaretPosition(logArea.getDocument().getLength());
                         JOptionPane.showMessageDialog(
@@ -475,6 +521,38 @@ public class DownloaderFrame extends JFrame {
         }
         return duration.toString();
     }
+
+    private double parseMediaTime(String hhmmssWithFraction) {
+        try {
+            String[] parts = hhmmssWithFraction.split(":");
+            if (parts.length != 3) {
+                return 0.0;
+            }
+            return Integer.parseInt(parts[0]) * 3600.0
+                    + Integer.parseInt(parts[1]) * 60.0
+                    + Double.parseDouble(parts[2]);
+        } catch (NumberFormatException ex) {
+            return 0.0;
+        }
+    }
+
+    private String formatEta(long totalSeconds) {
+        if (totalSeconds < 60) {
+            return totalSeconds + (totalSeconds == 1 ? " second" : " seconds");
+        }
+        if (totalSeconds < 3600) {
+            long minutes = totalSeconds / 60;
+            long seconds = totalSeconds % 60;
+            return minutes + (minutes == 1 ? " minute" : " minutes")
+                    + (seconds > 0 ? " " + seconds + (seconds == 1 ? " second" : " seconds") : "");
+        }
+
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        return hours + (hours == 1 ? " hour" : " hours")
+                + (minutes > 0 ? " " + minutes + (minutes == 1 ? " minute" : " minutes") : "");
+    }
+
 
     public static void launchGui() {
         SwingUtilities.invokeLater(() -> {

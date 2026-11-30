@@ -13,7 +13,7 @@ A standalone Java desktop application for downloading YouTube videos and audio u
 - Download a complete video or a specific time range
 - Enter crop times in `HH:MM:SS` format
 - Select the destination directory with a GUI folder browser
-- View live yt-dlp output, download progress, and ffmpeg processing status
+- View live yt-dlp output, download progress, ETA, and ffmpeg processing status
 - Cancel an active download
 - Start, end, and elapsed-time validation
 - Run as a desktop Swing application or from the command line
@@ -168,6 +168,17 @@ Cropping is performed by ffmpeg. When keyframe-accurate cropping is requested, f
 
 The GUI currently represents ffmpeg processing as an indeterminate progress state because frame, speed, and encoded timestamp values are useful for status but do not always provide a reliable overall download percentage.
 
+## ETA and elapsed time
+
+The GUI displays estimated remaining time and elapsed time using output from yt-dlp and ffmpeg:
+
+- **Network download ETA:** read directly from yt-dlp output when yt-dlp reports a percentage and ETA.
+- **Crop ETA:** estimated from ffmpeg's encoded timestamp and processing speed.
+- **Elapsed time:** measured from when Download is clicked until the process finishes or is cancelled.
+- ETA values are estimates and can change as network or encoding speed changes.
+
+During ffmpeg re-encoding, the GUI keeps a spinning or indeterminate progress state because a reliable overall percentage is not always available. The ETA label uses the requested crop duration and the current `speed` value to approximate the remaining wall-clock time.
+
 ## Output filenames
 
 Downloaded files use:
@@ -267,4 +278,3 @@ A speed of `0.234x` means approximately 4.27 seconds of wall-clock processing is
 ## Legal and responsible use
 
 Only download material that you have permission to download. Respect YouTube terms of service, copyright, and local laws. This project is a downloader interface and does not bypass DRM or authentication restrictions.
-
