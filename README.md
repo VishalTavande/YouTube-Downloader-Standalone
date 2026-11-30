@@ -24,7 +24,7 @@ A standalone Java desktop application for downloading YouTube videos and audio u
 
 - macOS or another desktop operating system supported by Java Swing
 - Java 17 or newer
-- Maven 3.9 or newer
+- Gradle 8.14.3 or newer through the included Gradle Wrapper
 - [`yt-dlp`](https://github.com/yt-dlp/yt-dlp)
 - [`ffmpeg`](https://ffmpeg.org/)
 
@@ -50,13 +50,13 @@ Restart IntelliJ IDEA or the application after changing the system `PATH`.
 From the project directory:
 
 ```bash
-mvn clean package
+./gradlew clean build
 ```
 
 The build creates:
 
 ```text
-target/yt-downloader-standalone-1.0.0.jar
+build/libs/yt-downloader-standalone-1.0.0.jar
 ```
 
 ## Run the GUI
@@ -64,7 +64,7 @@ target/yt-downloader-standalone-1.0.0.jar
 Run the application without command-line arguments:
 
 ```bash
-java -jar target/yt-downloader-standalone-1.0.0.jar
+java -jar build/libs/yt-downloader-standalone-1.0.0.jar
 ```
 
 Or build and run it from your IDE by executing:
@@ -105,13 +105,13 @@ The output will contain approximately the requested one-minute segment.
 ## Command-line usage
 
 ```bash
-java -jar target/yt-downloader-standalone-1.0.0.jar <URL> [quality] [outputDir] [startTime] [endTime]
+java -jar build/libs/yt-downloader-standalone-1.0.0.jar <URL> [quality] [outputDir] [startTime] [endTime]
 ```
 
 Download a complete video:
 
 ```bash
-java -jar target/yt-downloader-standalone-1.0.0.jar \
+java -jar build/libs/yt-downloader-standalone-1.0.0.jar \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
   best downloads
 ```
@@ -119,7 +119,7 @@ java -jar target/yt-downloader-standalone-1.0.0.jar \
 Download a 1080p section:
 
 ```bash
-java -jar target/yt-downloader-standalone-1.0.0.jar \
+java -jar build/libs/yt-downloader-standalone-1.0.0.jar \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
   1080p downloads 00:01:30 00:02:30
 ```
@@ -127,7 +127,7 @@ java -jar target/yt-downloader-standalone-1.0.0.jar \
 Download an MP3:
 
 ```bash
-java -jar target/yt-downloader-standalone-1.0.0.jar \
+java -jar build/libs/yt-downloader-standalone-1.0.0.jar \
   "https://www.youtube.com/watch?v=VIDEO_ID" \
   audio downloads
 ```
@@ -135,7 +135,7 @@ java -jar target/yt-downloader-standalone-1.0.0.jar \
 Show usage:
 
 ```bash
-java -jar target/yt-downloader-standalone-1.0.0.jar --help
+java -jar build/libs/yt-downloader-standalone-1.0.0.jar --help
 ```
 
 ### CLI options
@@ -207,7 +207,7 @@ src/main/java/com/vishalta/ytdownloader/
 src/main/resources/
 └── app.properties             # Default application configuration
 
-target/                         # Generated JAR and build artifacts
+build/                         # Generated JAR and build artifacts
 downloads/                      # Default download location
 ```
 
@@ -255,7 +255,7 @@ Override a property when launching the JAR:
 ```bash
 java -Dytdlp.executable=/opt/homebrew/bin/yt-dlp \
   -Dapp.default-output-dir=/Users/example/Downloads \
-  -jar target/yt-downloader-standalone-1.0.0.jar
+  -jar build/libs/yt-downloader-standalone-1.0.0.jar
 ```
 
 For a custom external-tool installation, absolute executable paths may be configured to avoid `PATH` lookup problems.

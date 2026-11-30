@@ -1,0 +1,50 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.vishalta'
+version = '1.0.0'
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'com.formdev:flatlaf:3.8'
+}
+
+application {
+    mainClass = 'com.vishalta.ytdownloader.YouTubeDownloaderApp'
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': 'com.vishalta.ytdownloader.YouTubeDownloaderApp'
+    }
+}
+
+tasks.register('standaloneJar', Jar) {
+    group = 'build'
+    description = 'Creates an executable fat JAR containing project dependencies.'
+    archiveBaseName = 'yt-downloader-standalone'
+    archiveVersion = version
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    manifest {
+        attributes 'Main-Class': 'com.vishalta.ytdownloader.YouTubeDownloaderApp'
+    }
+
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+}
+
